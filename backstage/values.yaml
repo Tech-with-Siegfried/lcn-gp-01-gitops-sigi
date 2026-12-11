@@ -1,0 +1,161 @@
+# Values for the official Backstage chart (https://backstage.github.io/charts), chart
+# version 2.12.0. Replace <your-github-handle> before installing.
+backstage:
+  image:
+    registry: ghcr.io
+    repository: tsclabs-training/golden-path-backstage
+    tag: v1.0.0
+
+  command: [node, packages/backend]
+  args:
+    - --config
+    - app-config.yaml
+    - --config
+    - app-config.production.yaml
+
+  # Rendered into a ConfigMap and loaded last, on top of the configs in the image
+  appConfig:
+    app:
+      baseUrl: https://backstage.i.learncloudnative.eu
+      signIn:
+        github: true
+    backend:
+      baseUrl: https://backstage.i.learncloudnative.eu
+      cors:
+        origin: https://backstage.i.learncloudnative.eu
+      auth:
+        # A static token for MCP clients (Step 10)
+        externalAccess:
+          - type: static
+            options:
+              token: ${MCP_TOKEN}
+              subject: mcp-clients
+
+    auth:
+      # The OIDC (Keycloak) provider keeps its login state in a session cookie
+      session:
+        secret: ${AUTH_SESSION_SECRET}
+
+    catalog:
+      locations:
+        - type: file
+          target: /etc/backstage/org/org.yaml
+          rules:
+            - allow: [User, Group]
+      providers:
+        github:
+          students:
+            organization: thschue
+            catalogPath: /catalog-info.yaml
+            filters:
+              branch: main
+              repository: '.*'
+            schedule:
+              frequency: { minutes: 5 }
+              timeout: { minutes: 3 }
+
+    kubernetes:
+      serviceLocatorMethod:
+        type: multiTenant
+      clusterLocatorMethods:
+        - type: config
+          clusters:
+            - name: golden-path
+              url: https://kubernetes.default.svc
+              authProvider: serviceAccount
+              caFile: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+      customResources:
+        - group: platform.learncloudnative.eu
+          apiVersion: v1alpha1
+          plural: webapplications
+        - group: platform.learncloudnative.eu
+          apiVersion: v1alpha1
+          plural: serviceidentities
+
+  extraEnvVars:
+    - name: POSTGRES_HOST
+      value: backstage-postgres
+    - name: POSTGRES_PORT
+      value: '5432'
+    - name: POSTGRES_USER
+      valueFrom:
+        secretKeyRef:
+          name: backstage-postgres
+          key: username
+    - name: POSTGRES_PASSWORD
+      valueFrom:
+        secretKeyRef:
+          name: backstage-postgres
+          key: password
+    - name: KEYCLOAK_METADATA_URL
+      value: https://keycloak.i.learncloudnative.eu/realms/beanscale/.well-known/openid-configuration
+    - name: KEYCLOAK_CLIENT_ID
+      valueFrom:
+        secretKeyRef:
+          name: backstage-credentials
+          key: clientID
+    - name: KEYCLOAK_CLIENT_SECRET
+      valueFrom:
+        secretKeyRef:
+          name: backstage-credentials
+          key: clientSecret
+    - name: NODE_EXTRA_CA_CERTS
+      value: /etc/course-ca/ca.crt
+
+  # GITHUB_TOKEN, AUTH_GITHUB_CLIENT_ID, AUTH_GITHUB_CLIENT_SECRET, AUTH_SESSION_SECRET, MCP_TOKEN
+  extraEnvVarsSecrets:
+    - backstage-secrets
+
+  extraVolumes:
+    - name: course-ca
+      secret:
+        secretName: course-ca
+        items:
+          - key: ca.crt
+            path: ca.crt
+    - name: org
+      configMap:
+        name: backstage-org
+  extraVolumeMounts:
+    - name: course-ca
+      mountPath: /etc/course-ca
+      readOnly: true
+    - name: org
+      mountPath: /etc/backstage/org
+      readOnly: true
+
+  # The first start runs all database migrations and takes a while
+  startupProbe:
+    httpGet:
+      path: /.backstage/health/v1/liveness
+      port: 7007
+    periodSeconds: 10
+    failureThreshold: 30
+
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      memory: 2Gi
+
+serviceAccount:
+  create: true
+  name: backstage
+
+postgresql:
+  enabled: false
+
+ingress:
+  enabled: true
+  className: contour
+  host: backstage.i.learncloudnative.eu
+  annotations:
+    cert-manager.io/cluster-issuer: course-issuer
+    # Node closes idle keep-alive connections after 5s; when Envoy reuses one just as it
+    # closes, retry instead of answering 503
+    projectcontour.io/retry-on: reset,connect-failure
+    projectcontour.io/num-retries: '2'
+  tls:
+    enabled: true
+    secretName: backstage-tls
