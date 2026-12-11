@@ -1,0 +1,176 @@
+---
+# Backstage's identity in Keycloak (lab-02's platform API): a confidential client
+# "backstage" in the realm beanscale, credentials in the Secret backstage-credentials
+apiVersion: platform.learncloudnative.eu/v1alpha1
+kind: ServiceIdentity
+metadata:
+  name: backstage
+spec:
+  login:
+    redirectUris:
+      - https://backstage.i.learncloudnative.eu/api/auth/oidc/handler/frame
+---
+# Keycloak's certificate comes from course-issuer, a private CA. A certificate from the
+# same issuer brings that CA as ca.crt into this namespace; Backstage trusts it.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: course-ca
+spec:
+  secretName: course-ca
+  commonName: course-ca.backstage.svc
+  dnsNames:
+    - course-ca.backstage.svc
+  issuerRef:
+    kind: ClusterIssuer
+    name: course-issuer
+---
+# DEMONSTRATION ONLY: the database password in plain text, to keep the lab self-contained.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: backstage-postgres
+type: kubernetes.io/basic-auth
+stringData:
+  username: backstage
+  password: backstage-demo-password
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: backstage-postgres
+spec:
+  serviceName: backstage-postgres
+  selector:
+    matchLabels:
+      app: backstage-postgres
+  replicas: 1
+  template:
+    metadata:
+      labels:
+        app: backstage-postgres
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:17
+          ports:
+            - containerPort: 5432
+              name: postgres
+          env:
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: backstage-postgres
+                  key: username
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: backstage-postgres
+                  key: password
+            - name: PGDATA
+              value: /data/pgdata
+          readinessProbe:
+            exec:
+              command: ['sh', '-c', 'pg_isready -U "$POSTGRES_USER"']
+            periodSeconds: 5
+          volumeMounts:
+            - mountPath: /data
+              name: postgres-data
+  volumeClaimTemplates:
+    - metadata:
+        name: postgres-data
+      spec:
+        accessModes:
+          - ReadWriteOnce
+        resources:
+          requests:
+            storage: 1Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: backstage-postgres
+spec:
+  selector:
+    app: backstage-postgres
+  ports:
+    - port: 5432
+      targetPort: 5432
+---
+# Read-only access to the cluster for Backstage's Kubernetes tab. The chart creates the
+# ServiceAccount backstage; the backend uses its token (authProvider: serviceAccount).
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: backstage-read
+rules:
+  - apiGroups: ['']
+    resources: [pods, pods/log, services, configmaps, limitranges, resourcequotas]
+    verbs: [get, list, watch]
+  - apiGroups: [apps]
+    resources: [deployments, replicasets, statefulsets, daemonsets]
+    verbs: [get, list, watch]
+  - apiGroups: [autoscaling]
+    resources: [horizontalpodautoscalers]
+    verbs: [get, list, watch]
+  - apiGroups: [networking.k8s.io]
+    resources: [ingresses]
+    verbs: [get, list, watch]
+  - apiGroups: [batch]
+    resources: [jobs, cronjobs]
+    verbs: [get, list, watch]
+  - apiGroups: [metrics.k8s.io]
+    resources: [pods]
+    verbs: [get, list]
+  - apiGroups: [platform.learncloudnative.eu]
+    resources: [webapplications, serviceidentities]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: backstage-read
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: backstage-read
+subjects:
+  - kind: ServiceAccount
+    name: backstage
+    namespace: backstage
+---
+# The catalog's people. Keycloak user roaster (roaster@beanscale.example) signs in as
+# user:default/roaster, a GitHub login as the User with the same name.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: backstage-org
+data:
+  org.yaml: |
+    apiVersion: backstage.io/v1alpha1
+    kind: Group
+    metadata:
+      name: beanscale-developers
+      description: Everyone building BeanScale services
+    spec:
+      type: team
+      children: []
+    ---
+    apiVersion: backstage.io/v1alpha1
+    kind: User
+    metadata:
+      name: roaster
+    spec:
+      profile:
+        displayName: Rosa Roaster
+        email: roaster@beanscale.example
+      memberOf: [beanscale-developers]
+    ---
+    apiVersion: backstage.io/v1alpha1
+    kind: User
+    metadata:
+      name: thschue
+      annotations:
+        github.com/user-name: thschue
+    spec:
+      memberOf: [beanscale-developers]
