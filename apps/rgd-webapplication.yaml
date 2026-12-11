@@ -1,0 +1,139 @@
+# WebApplication: BeanScale's platform API for a stateless web service.
+# One WebApplication becomes a Deployment, a Service and an Ingress with a certificate
+# from course-issuer, reachable at https://<spec.host>.
+#
+# Every Pod gets the Keycloak realm's issuer and public key from the ConfigMap
+# platform/keycloak-realm, so a service can verify tokens without talking to Keycloak.
+# spec.auth switches token verification on (AUTH_REQUIRED).
+#
+# All resources carry backstage.io/kubernetes-id: <name>, which is how Backstage's
+# Kubernetes tab finds them for the catalog entity with the same annotation.
+apiVersion: kro.run/v1alpha1
+kind: ResourceGraphDefinition
+metadata:
+  name: webapplication
+spec:
+  schema:
+    apiVersion: v1alpha1
+    kind: WebApplication
+    group: platform.learncloudnative.eu
+    spec:
+      image: string | required=true
+      host: string | required=true
+      port: integer | default=8080
+      replicas: integer | default=1
+      auth: boolean | default=false
+    status:
+      availableReplicas: ${deployment.status.?availableReplicas.orValue(0)}
+      url: ${"https://" + ingress.spec.rules[0].host}
+  resources:
+    - id: realm
+      externalRef:
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: keycloak-realm
+          namespace: platform
+
+    - id: deployment
+      template:
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: ${schema.metadata.name}
+          labels:
+            app.kubernetes.io/name: ${schema.metadata.name}
+            backstage.io/kubernetes-id: ${schema.metadata.name}
+        spec:
+          replicas: ${schema.spec.replicas}
+          selector:
+            matchLabels:
+              app.kubernetes.io/name: ${schema.metadata.name}
+          template:
+            metadata:
+              labels:
+                app.kubernetes.io/name: ${schema.metadata.name}
+                backstage.io/kubernetes-id: ${schema.metadata.name}
+            spec:
+              securityContext:
+                runAsNonRoot: true
+              containers:
+                - name: app
+                  image: ${schema.spec.image}
+                  ports:
+                    - name: http
+                      containerPort: ${schema.spec.port}
+                  env:
+                    - name: PORT
+                      value: ${string(schema.spec.port)}
+                    - name: AUTH_REQUIRED
+                      value: ${string(schema.spec.auth)}
+                    - name: OIDC_ISSUER
+                      value: ${realm.data.issuer}
+                    - name: OIDC_PUBLIC_KEY
+                      value: ${realm.data.publicKey}
+                  readinessProbe:
+                    httpGet:
+                      path: /healthz
+                      port: http
+                  livenessProbe:
+                    httpGet:
+                      path: /healthz
+                      port: http
+                  resources:
+                    requests:
+                      cpu: 10m
+                      memory: 32Mi
+                    limits:
+                      memory: 128Mi
+                  securityContext:
+                    allowPrivilegeEscalation: false
+                    readOnlyRootFilesystem: true
+                    capabilities:
+                      drop: [ALL]
+
+    - id: service
+      template:
+        apiVersion: v1
+        kind: Service
+        metadata:
+          name: ${schema.metadata.name}
+          labels:
+            app.kubernetes.io/name: ${schema.metadata.name}
+            backstage.io/kubernetes-id: ${schema.metadata.name}
+        spec:
+          selector:
+            app.kubernetes.io/name: ${schema.metadata.name}
+          ports:
+            - name: http
+              port: 80
+              targetPort: http
+
+    - id: ingress
+      template:
+        apiVersion: networking.k8s.io/v1
+        kind: Ingress
+        metadata:
+          name: ${schema.metadata.name}
+          labels:
+            app.kubernetes.io/name: ${schema.metadata.name}
+            backstage.io/kubernetes-id: ${schema.metadata.name}
+          annotations:
+            cert-manager.io/cluster-issuer: course-issuer
+        spec:
+          ingressClassName: contour
+          tls:
+            - hosts:
+                - ${schema.spec.host}
+              secretName: ${schema.metadata.name}-tls
+          rules:
+            - host: ${schema.spec.host}
+              http:
+                paths:
+                  - path: /
+                    pathType: Prefix
+                    backend:
+                      service:
+                        name: ${service.metadata.name}
+                        port:
+                          name: http
