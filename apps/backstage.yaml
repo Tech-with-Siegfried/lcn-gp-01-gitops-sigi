@@ -1,0 +1,30 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: backstage
+spec:
+  destination:
+    namespace: backstage
+    server: https://kubernetes.default.svc
+  sources:
+  - repoURL: git@github.com:thschue/lcn-gp-01-gitops
+    ref: values
+  - repoURL: https://backstage.github.io/charts
+    chart: backstage
+    targetRevision: 2.12.0
+    helm:
+      valueFiles:
+      - $values/backstage/values.yaml
+  - path: backstage
+    repoURL: git@github.com:thschue/lcn-gp-01-gitops
+    targetRevision: HEAD
+    
+  project: default
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+      enabled: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
