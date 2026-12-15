@@ -36,6 +36,11 @@ backstage:
       session:
         secret: ${AUTH_SESSION_SECRET}
 
+    integrations:
+      github:
+      - host: github.com
+        token: ${GITHUB_TOKEN}
+
     catalog:
       locations:
         - type: file
