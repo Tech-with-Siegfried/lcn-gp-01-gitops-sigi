@@ -7,7 +7,7 @@ spec:
     namespace: backstage
     server: https://kubernetes.default.svc
   sources:
-  - repoURL: https://github.com/Tech-with-Siegfried/lcn-gp-01-gitops
+  - repoURL: https://github.com/Tech-with-Siegfried/lcn-gp-01-gitops-sigi
     ref: values
   - repoURL: https://backstage.github.io/charts
     chart: backstage
@@ -16,7 +16,7 @@ spec:
       valueFiles:
       - $values/backstage/values.yaml
   - path: backstage
-    repoURL: https://github.com/Tech-with-Siegfried/lcn-gp-01-gitops
+    repoURL: https://github.com/Tech-with-Siegfried/lcn-gp-01-gitops-sigi
     targetRevision: HEAD
     
   project: default
