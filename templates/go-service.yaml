@@ -1,0 +1,104 @@
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: go-web-service-mine
+  title: Go web service (mine)
+  description: >-
+    A Go web service the way BeanScale builds them: Dockerfile, CI, release-please,
+    Renovate, a WebApplication and an Argo CD Application in the GitOps repository.
+  tags:
+    - go
+    - recommended
+spec:
+  owner: group:default/beanscale-developers
+  type: service
+  parameters:
+    - title: About the service
+      required:
+        - name
+        - description
+        - owner
+      properties:
+        name:
+          title: Name
+          type: string
+          description: Lowercase letters, digits and dashes. Becomes the repository, namespace and hostname.
+          pattern: '^[a-z0-9]([-a-z0-9]*[a-z0-9])?$'
+          maxLength: 40
+          ui:autofocus: true
+        description:
+          title: Description
+          type: string
+          description: One sentence, shown in the catalog and the README
+        owner:
+          title: Owner
+          type: string
+          description: The team that owns the service
+          ui:field: OwnerPicker
+          ui:options:
+            catalogFilter:
+              kind: User
+        keycloakAuth:
+          title: Add Keycloak login
+          type: boolean
+          default: true
+          description: People log in with Keycloak; the service verifies their tokens
+    - title: Repository
+      required:
+        - repoUrl
+      properties:
+        repoUrl:
+          title: Repository location
+          type: string
+          ui:field: RepoUrlPicker
+          ui:options:
+            allowedHosts:
+              - github.com
+            requestUserCredentials:
+              secretsKey: USER_OAUTH_TOKEN
+              additionalScopes:
+                github:
+                  - repo
+                  - workflow
+    - title: GitOps
+      required:
+        - gitopsOwner
+      properties:
+        gitopsOwner:
+          title: GitOps repository owner
+          type: string
+          default: Tech-with-Siegfried
+          description: GitHub user or organization of the GitOps repository
+        gitopsRepo:
+          title: GitOps repository
+          type: string
+          default: lcn-gp-01-gitops-sigi
+        gitopsBranch:
+          title: Target branch
+          type: string
+          default: main
+        gitopsPath:
+          title: Folder for Argo CD Applications
+          type: string
+          default: apps
+  steps:
+    - id: fetch-skeleton
+      name: Render the service
+      action: fetch:template
+      input:
+        url: ./go-service-template
+        copyWithoutTemplating:
+          - .github/workflows/*
+        values:
+          name: ${{ parameters.name }}
+          repoOwner: ${{ (parameters.repoUrl | parseRepoUrl).owner }}
+    - id: publish
+      name: Create the repository
+      action: publish:github
+      input:
+        repoUrl: ${{ parameters.repoUrl }}
+        description: ${{ parameters.description }}
+        defaultBranch: main
+        repoVisibility: private
+        gitCommitMessage: 'feat: create ${{ parameters.name }} from the Go web service template'
+        token: ${{ secrets.USER_OAUTH_TOKEN }}       

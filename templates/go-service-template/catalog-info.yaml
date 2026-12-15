@@ -1,0 +1,15 @@
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: roast-log
+  description: Keeps track of BeanScale's roasting batches
+  annotations:
+    github.com/project-slug: beanscale/roast-log
+    backstage.io/kubernetes-id: roast-log
+  links:
+    - url: https://roast-log.i.learncloudnative.eu
+      title: roast-log
+spec:
+  type: service
+  lifecycle: experimental
+  owner: group:default/beanscale-developers

@@ -1,0 +1,11 @@
+apiVersion: platform.learncloudnative.eu/v1alpha1
+kind: ServiceIdentity
+metadata:
+  name: roast-log
+  labels:
+    backstage.io/kubernetes-id: roast-log
+spec:
+  login:
+    public: true
+    redirectUris:
+      - https://roast-log.i.learncloudnative.eu/

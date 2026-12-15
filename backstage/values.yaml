@@ -47,6 +47,10 @@ backstage:
           target: /etc/backstage/org/org.yaml
           rules:
             - allow: [User, Group]
+        - type: url
+          target: https://github.com/Tech-with-Siegfried/lcn-gp-01-gitops-sigi/blob/main/templates/go-service.yaml
+          rules:
+            - allow: [Template]
       providers:
         github:
           students:

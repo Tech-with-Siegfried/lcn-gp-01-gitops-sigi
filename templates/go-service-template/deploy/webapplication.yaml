@@ -1,0 +1,10 @@
+apiVersion: platform.learncloudnative.eu/v1alpha1
+kind: WebApplication
+metadata:
+  name: roast-log
+  labels:
+    backstage.io/kubernetes-id: roast-log
+spec:
+  image: ghcr.io/beanscale/roast-log:main
+  host: roast-log.i.learncloudnative.eu
+  auth: true
