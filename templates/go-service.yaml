@@ -85,6 +85,7 @@ spec:
           - .github/workflows/*
         values:
           name: ${{ parameters.name }}
+          description: ${{ parameters.description }}
           repoOwner: ${{ (parameters.repoUrl | parseRepoUrl).owner }}
     - id: publish
       name: Create the repository

@@ -1,11 +1,11 @@
 apiVersion: platform.learncloudnative.eu/v1alpha1
 kind: ServiceIdentity
 metadata:
-  name: roast-log
+  name: ${{ values.name }} 
   labels:
-    backstage.io/kubernetes-id: roast-log
+    backstage.io/kubernetes-id: ${{ values.name }} 
 spec:
   login:
     public: true
     redirectUris:
-      - https://roast-log.i.learncloudnative.eu/
+      - https://${{ values.name }} .i.learncloudnative.eu/
