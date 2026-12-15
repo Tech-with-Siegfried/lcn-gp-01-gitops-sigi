@@ -121,7 +121,7 @@ spec:
           annotations:
             cert-manager.io/cluster-issuer: course-issuer
         spec:
-          ingressClassName: contour
+          ingressClassName: traefik
           tls:
             - hosts:
                 - ${schema.spec.host}

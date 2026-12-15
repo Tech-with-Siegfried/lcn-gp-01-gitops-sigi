@@ -169,8 +169,8 @@ data:
     apiVersion: backstage.io/v1alpha1
     kind: User
     metadata:
-      name: thschue
+      name: Tech-with-Siegfried
       annotations:
-        github.com/user-name: thschue
+        github.com/user-name: Tech-with-Siegfried
     spec:
       memberOf: [beanscale-developers]

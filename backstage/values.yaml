@@ -1,5 +1,5 @@
 # Values for the official Backstage chart (https://backstage.github.io/charts), chart
-# version 2.12.0. Replace <your-github-handle> before installing.
+# version 2.12.0.
 backstage:
   image:
     registry: ghcr.io
@@ -153,14 +153,10 @@ postgresql:
 
 ingress:
   enabled: true
-  className: contour
+  className: traefik
   host: backstage.i.learncloudnative.eu
   annotations:
     cert-manager.io/cluster-issuer: course-issuer
-    # Node closes idle keep-alive connections after 5s; when Envoy reuses one just as it
-    # closes, retry instead of answering 503
-    projectcontour.io/retry-on: reset,connect-failure
-    projectcontour.io/num-retries: '2'
   tls:
     enabled: true
     secretName: backstage-tls
