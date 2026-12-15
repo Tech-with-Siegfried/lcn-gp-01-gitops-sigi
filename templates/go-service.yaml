@@ -54,12 +54,6 @@ spec:
           ui:options:
             allowedHosts:
               - github.com
-            requestUserCredentials:
-              secretsKey: USER_OAUTH_TOKEN
-              additionalScopes:
-                github:
-                  - repo
-                  - workflow
     - title: GitOps
       required:
         - gitopsOwner
@@ -101,4 +95,3 @@ spec:
         defaultBranch: main
         repoVisibility: private
         gitCommitMessage: 'feat: create ${{ parameters.name }} from the Go web service template'
-        token: ${{ secrets.USER_OAUTH_TOKEN }}       
