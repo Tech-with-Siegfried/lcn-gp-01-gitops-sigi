@@ -47,10 +47,6 @@ backstage:
           target: /etc/backstage/org/org.yaml
           rules:
             - allow: [User, Group]
-        - type: url
-          target: https://github.com/thschue/backstage-templates/blob/main/template.yaml
-          rules:
-            - allow: [Template]
       providers:
         github:
           students:
