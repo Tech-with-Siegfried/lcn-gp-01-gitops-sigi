@@ -1,0 +1,31 @@
+# One Argo CD app per folder in my-apps/ (e.g. my-apps/foo -> app-foo in namespace app-foo).
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: my-apps
+  namespace: argocd
+spec:
+  generators:
+    - git:
+        repoURL: https://github.com/Tech-with-Siegfried/lcn-gp-01-gitops-sigi
+        revision: main
+        directories:
+          - path: my-apps/*
+  template:
+    metadata:
+      name: 'app-{{ path.basename }}'
+    spec:
+      project: default
+      destination:
+        namespace: 'app-{{ path.basename }}'
+        server: https://kubernetes.default.svc
+      source:
+        path: '{{ path }}'
+        repoURL: https://github.com/Tech-with-Siegfried/lcn-gp-01-gitops-sigi
+        targetRevision: main
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+          - CreateNamespace=true
